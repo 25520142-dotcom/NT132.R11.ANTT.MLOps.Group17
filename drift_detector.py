@@ -8,6 +8,19 @@ from retraining.config import (production_logs, prediction_logs, feedback_logs)
 
 psi_eps = 1e-4
 
+thresholds = {
+    "psi": {"warn": 0.10, "crit": 0.25},
+    "f1_drop": {"warn": 0.03, "crit": 0.05},
+    "positive_rate_shift": {"warn": 0.03, "crit": 0.05},
+}
+
+def classify_risk(value, metric):
+    cfg = thresholds[metric]
+
+    if value >= cfg["crit"]: return "2"
+    if value >= cfg["warn"]: return "1"
+    return "0"
+
 def actual_distribution(column, psi_spec):
     if psi_spec["type"] == "numeric":
         idx = np.searchsorted(psi_spec["values"], column, side="right")
@@ -28,24 +41,32 @@ def read_csv(path):
     if not os.path.isfile(path): return None
     return pd.read_csv(path)
 
-def detect_data_drift(baseline):
+def detect_data_drift(baseline, version):
     logs = read_csv(production_logs)
     if logs is None: return {"status": "no_data", "message": "No production logs "}
-    logs = logs.tail(500)
+    logs = logs[logs["version"].astype(str) == str(version)].tail(500)
     if len(logs) < 100: return {"status": "insufficient_data", "message": "Not enough sample", "sample": len(logs)}
 
-    features_psi, psi_values = {}, []
+    weights, features_psi, psi_values, weighted_psi_sum ={}, {}, [], 0.0
+    for feature, stats in baseline.items():
+        weights[feature] = stats["weight"]
     for feature, stats in baseline.items():
         actual = actual_distribution(logs[feature], stats["psi"])
         psi    = calculate_psi(stats["psi"]["expected"], actual)
         psi_values.append(psi)
-        features_psi[feature] = {"psi": round(psi, 4)}
-    overall_data_drift = float(np.mean(psi_values))
+        weighted_psi_sum += weights[feature] * psi
+        features_psi[feature] = {
+            "psi": round(psi, 4),
+            "weight": weights[feature],
+            "risk" : classify_risk(psi, "psi")
+        }
+
     return {
         "status": "ok",
         "sample": len(logs),
         "features_psi": features_psi,
-        "overall_data_drift": round(overall_data_drift, 4)
+        "overall_data_drift": round(float(weighted_psi_sum), 4),
+        "risk": classify_risk(weighted_psi_sum, "psi")
     }
 
 def detect_prediction_drift(prediction_baseline, version):
@@ -66,7 +87,9 @@ def detect_prediction_drift(prediction_baseline, version):
         "baseline_positive_rate": prediction_baseline["positive_rate"],
         "positive_rate_shift": positive_rate_shift,
         "mean_probability": logs["probability"].mean(),
-        "baseline_mean_probability": prediction_baseline["mean_prob"]
+        "baseline_mean_probability": prediction_baseline["mean_prob"],
+        "psi_risk": classify_risk(psi, "psi"),
+        "shift_risk": classify_risk(positive_rate_shift, "positive_rate_shift") 
     }
 
 def detect_performance_drift(baseline_metrics, version):
@@ -90,7 +113,7 @@ def detect_performance_drift(baseline_metrics, version):
     drops = {}
     for metric, value in metrics.items():
         drops[metric] = round(baseline_metrics[metric] - value, 4)
-    f1_drop = max(drops.get("f1_score", 0.0), 0.0)
+    f1_drop = max(drops["f1_score"], 0.0)
 
     return{
         "status": "ok",
@@ -98,5 +121,6 @@ def detect_performance_drift(baseline_metrics, version):
         "current_metrics": metrics,
         "baseline_metrics": baseline_metrics,
         "metric_drops": drops,
-        "f1_drop": f1_drop
+        "f1_drop": f1_drop,
+        "risk": classify_risk(f1_drop, "f1_drop")
     }

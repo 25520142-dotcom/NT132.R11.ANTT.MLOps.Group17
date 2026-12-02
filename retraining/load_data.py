@@ -1,9 +1,10 @@
 import pandas as pd
-import numpy as np
 
-def load_data(train_path, test_path):
+def load_data(train_path, valid_path):
     train_data = pd.read_csv(train_path)
-    test_data = pd.read_csv(test_path)
+    valid_data = pd.read_csv(valid_path)
 
-    df = pd.concat([train_data, test_data], ignore_index=True)
-    return df
+    return {
+        "train_data": train_data,
+        "valid_data": valid_data
+    }

@@ -1,8 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from fastapi.responses import Response
-from prometheus_client import (Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST)
-from rollback_model import (rollback, load_production)
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from mlflowclient.rollback_model import rollback, load_production
 from retraining.config import production_logs, prediction_logs, feedback_logs
 from retraining.feature_engineering import feature_engineering
 
@@ -77,12 +77,11 @@ def predict(customer: Customer):
             "Subscription Type": data["Subscription_Type"],
             "Contract Length": data["Contract_Length"],
             "Total Spend": data["Total_Spend"],
-            "Last Interaction": data["Last_Interaction"],
+            "Last Interaction": data["Last_Interaction"]
         }])
 
         df_features = feature_engineering(df_features)
-        df_features = df_features.loc[:, feature_names]
-        log(df_features, production_logs)
+        log(df_features.assign(version=str(artifacts["version"])), production_logs)
 
         scaled      = scaler.transform(df_features)
 

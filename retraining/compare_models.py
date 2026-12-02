@@ -1,6 +1,5 @@
 
 import joblib
-import pandas as pd
 
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
 
@@ -8,7 +7,6 @@ import mlflow
 from mlflow.tracking import MlflowClient
 from mlflow.exceptions import MlflowException
 
-from retraining.feature_engineering import feature_engineering
 from retraining.config import (model_name, uri_path, artifact_dir)
 
 MIN_F1_IMPROVEMENT = 0.005
@@ -33,14 +31,15 @@ def results(deploy, reason, old_metrics, new_metrics):
         "new_metrics": new_metrics
     }
 
-def compare_models(training_results, test_data):
-    test_encoded = feature_engineering(pd.read_csv(test_data).dropna(subset=["Churn"]))
-    X_compare = test_encoded.drop(columns=["CustomerID", "Churn"])
-    y_compare = test_encoded["Churn"].astype(int)
+def compare_models(training_results, validation):
+
+    X = validation.drop(columns=["CustomerID", "Churn"])
+    y = validation["Churn"].astype(int)
 
     new_scaler = training_results["scaler"]
-    new_X       = new_scaler.transform(X_compare.loc[:, new_scaler.feature_names_in_])
-    new_metrics = evaluate(training_results["best_model"], new_X, y_compare) 
+
+    new_X       = new_scaler.transform(X)
+    new_metrics = evaluate(training_results["best_model"], new_X, y) 
 
     mlflow.set_tracking_uri(f"sqlite:///{uri_path}")
     try:
@@ -51,8 +50,9 @@ def compare_models(training_results, test_data):
     old_dir = artifact_dir / "versions" / f"v{old_version}"
     old_model = joblib.load(old_dir / "churn_model.pkl")
     old_scaler = joblib.load(old_dir / "scaler.pkl")
-    old_X = old_scaler.transform(X_compare.loc[:, old_scaler.feature_names_in_])
-    old_metrics = evaluate(old_model, old_X, y_compare)
+
+    old_X = old_scaler.transform(X)
+    old_metrics = evaluate(old_model, old_X, y)
 
     print("\nProduction Model")
     for metric, value in old_metrics.items():

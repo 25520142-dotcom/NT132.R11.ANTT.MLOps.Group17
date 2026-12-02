@@ -24,7 +24,8 @@ def reload_services():
 
 def retraining_job():
     logging.info("Starting periodic training...")
-    subprocess.run([sys.executable, "-m", "retraining.retraining_pipeline"], check=True)
+    subprocess.run([sys.executable, "-m", "retraining.retraining_pipeline", "--auto-promote"],
+                   check=True)
     logging.info("Periodic retraining completed.")
 
     reload_services()

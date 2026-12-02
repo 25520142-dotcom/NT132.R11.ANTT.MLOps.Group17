@@ -1,32 +1,34 @@
-from retraining.config              import (train_data, test_data, compare_data)
+from retraining.config              import train_data, valid_data
 from retraining.load_data           import load_data
 from retraining.feature_engineering import feature_engineering
 from retraining.preprocessing       import preprocessing
 from retraining.retrain             import train_models
 from retraining.compare_models      import compare_models
-from retraining.model_registry      import model_registry
-from retraining.promote_model       import promote_model
+from mlflowclient.model_registry    import model_registry
+from mlflowclient.promote_model     import promote_model
 from retraining.save_artifacts      import save_artifacts
 
-def main():
+
+def main(auto_promote: bool = False):
     print("="*60)
     print("CUSTOMER CHURN RETRAINING PIPELINE")
     print("="*60)
 
     print("\nLoading datasets...")
-    df = load_data(train_data, test_data)
-    print(f"Dataset Shape: {df.shape}")
+    loaded = load_data(train_data, valid_data)
+    print(f"Dataset Shape: {loaded["train_data"].shape}")
 
     print("\nFeature Engineering...")
-    df_encoded = feature_engineering(df)
-    print(f"Total Features: {len(df_encoded.columns)}")
+    train_encoded = feature_engineering(loaded["train_data"])
+    valid_encoded  = feature_engineering(loaded["valid_data"])
+    print(f"Total Features: {len(train_encoded.columns)}")
 
     print("\nPreprocessing...")
-    preprocessed = preprocessing(df_encoded)
+    preprocessed_train = preprocessing(train_encoded)
     print("Preprocessing completed.")
 
     print("\nTraining models...")
-    training_results = train_models(preprocessed)
+    training_results = train_models(preprocessed_train)
     print("Training completed.")
 
     best_metrics = training_results["results_df"].loc[training_results["best_model_name"]].to_dict()
@@ -35,30 +37,41 @@ def main():
     print("Register model completed.")
 
     print("\nComparing with production model...")
-    compare_result = compare_models(training_results, compare_data)
+    compare_result = compare_models(training_results, valid_encoded)
     print("Comparing completed.")
 
-    if compare_result["deploy"]:   
-        print("\nSaving new production artifacts...")
-        save_artifacts(training_results["best_model"], preprocessed["scaler"], preprocessed["feature_names"], preprocessed["X_train"], training_results["best_model_name"], best_metrics, model_version, training_results["best_model_run_id"], training_results["best_y_prob"])
-        print("Saving completed.")
+    if compare_result["deploy"]:
+            approved = auto_promote
+            if not approved:
+                 print("\nDeploy new training model? (y/N)")
+                 approved = input().strip().lower() == "y"
+            if approved:
+                print("\nSaving new production artifacts...")
+                save_artifacts(training_results["best_model"], preprocessed_train["scaler"], preprocessed_train["feature_names"], preprocessed_train["X_train"], training_results["best_model_name"], best_metrics, model_version, training_results["best_model_run_id"], training_results["best_y_prob"])
+                print("Saving completed.")
 
-        print("\nPromoting model...")
-        promote_model(model_version)
-        print("Promoted model.")
-
+                print("\nPromoting model...")
+                promote_model(model_version)
+                print("Promoted model.")
+            else:
+                print("Current model retained.")
     else:
         print("\nCurrent production model performs better.")
+
 
     print("="*60)
     print("CUSTOMER CHURN RETRAINING PIPELINE COMPLETED")
     print("="*60)   
 
     print(f"Best Retrained Model : {training_results['best_model_name']}")
-    print(f"Best F1 Score        : {training_results['best_f1']:.4f}")
 
     if compare_result["reason"]:
         print(f"Reason: {compare_result['reason']}")
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--auto-promote", action="store_true")
+
+    main(auto_promote=parser.parse_args().auto_promote)

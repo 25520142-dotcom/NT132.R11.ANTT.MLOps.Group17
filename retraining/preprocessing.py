@@ -6,11 +6,6 @@ from sklearn.preprocessing import StandardScaler
 from retraining.config import(random_state, test_size)
 
 def preprocessing(df_encoded):
-    missing_labels = df_encoded["Churn"].isna().sum()
-
-    if missing_labels:
-        print(f"\nRemoving {missing_labels} rows with missing Churn labels...")
-        df_encoded = df_encoded.dropna(subset=["Churn"], ignore_index=True)
 
     X = df_encoded.drop(columns=["CustomerID", "Churn"])
     y = df_encoded["Churn"].astype(int)

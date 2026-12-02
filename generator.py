@@ -177,7 +177,6 @@ def main():
     print("OK: không trùng train/test, nằm trong khoảng đã học.")
 
     if args.dry_run:
-        customers.to_csv(args.out, index=False)
         print(f"Dry-run: đã lưu {args.out}")
         return
 
@@ -215,7 +214,6 @@ def main():
             time.sleep(args.delay)
 
     customers["prediction_id"] = prediction_ids
-    customers.to_csv(args.out, index=False)
 
     print(f"\nHoàn tất sau {time.time() - t0:.1f}s | predict {ok_pred}/{len(customers)} "
           f"| feedback {ok_fb}/{len(customers)} | đã lưu {args.out}")

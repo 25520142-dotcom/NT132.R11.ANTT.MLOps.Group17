@@ -29,6 +29,21 @@ def build_psi(column):
         "expected": (expected / expected.sum()).tolist() 
     }
 
+def get_features_weight(model, features):
+    if hasattr(model, "feature_importances_"):
+        raw = np.asarray(model.feature_importances_, float)
+    elif hasattr(model, "coef_"):
+        raw = np.abs(np.asarray(model.coef_, float)).ravel()
+    else:
+        raw = np.ones(len(features), float)
+
+    norm = raw / raw.sum()
+
+    return {
+        col: round(float(weight), 6) for col, weight in zip(features, norm)
+    }
+
+
 def save_artifacts(model, scaler, feature_names, X_train, model_name, metrics, version, run_id, y_prob):
 
     os.makedirs(artifact_dir, exist_ok=True)
@@ -45,6 +60,8 @@ def save_artifacts(model, scaler, feature_names, X_train, model_name, metrics, v
     joblib.dump(model, model_path)
     joblib.dump(scaler, scaler_path)
 
+    feature_weights = get_features_weight(model, feature_names)
+
     baseline = {}
     for column in X_train.columns:
         baseline[column] = {
@@ -52,7 +69,8 @@ def save_artifacts(model, scaler, feature_names, X_train, model_name, metrics, v
             "std" : float(X_train[column].std()),
             "min" : float(X_train[column].min()),
             "max" : float(X_train[column].max()),
-            "psi" : build_psi(X_train[column])
+            "psi" : build_psi(X_train[column]),
+            "weight": feature_weights[column]
         }
     with open(baseline_path, "w") as f:
         json.dump(baseline, f, indent=4)

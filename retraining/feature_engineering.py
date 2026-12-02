@@ -1,21 +1,28 @@
 import pandas as pd
 
 def feature_engineering(df):
+
+    if "Churn" in df.columns:
+        missing_labels = df["Churn"].isna().sum()
+        if missing_labels:
+            print(f"\nRemoving {missing_labels} rows with missing Churn labels...")
+            df = df.dropna(subset=["Churn"], ignore_index=True)
+
     categorical_col = df.select_dtypes(include=["object"]).columns.tolist()
 
     df["Subscription_Type_Num"] = (
         df["Subscription Type"].map({
-            "Basic": 0,
+            "Basic"   : 0,
             "Standard": 1,
-            "Premium": 2
+            "Premium" : 2
         })
     )
 
     df["Contract_Length_Num"] = (
         df["Contract Length"].map({
-            "Monthly": 0,
+            "Monthly"  : 0,
             "Quarterly": 1,
-            "Annual": 2
+            "Annual"   : 2
         })
     )
 

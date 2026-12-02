@@ -5,12 +5,12 @@ import mlflow.sklearn
 import mlflow.xgboost
 
 from sklearn.linear_model import LogisticRegression
-from sklearn.ensemble import (RandomForestClassifier, GradientBoostingClassifier)
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from xgboost import XGBClassifier
 
-from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-from retraining.config import (random_state, uri_path, experiment_name)
+from retraining.config import random_state, uri_path, experiment_name
 
 def train_models(preprocessed_data):
     X_train_scaled = preprocessed_data["X_train_scaled"]
@@ -44,18 +44,12 @@ def train_models(preprocessed_data):
             y_pred = model.predict(X_test_scaled)
             y_prob = model.predict_proba(X_test_scaled)[:, 1]
 
-            accuracy = accuracy_score(y_test, y_pred)
-            precision= precision_score(y_test, y_pred)
-            recall   = recall_score(y_test, y_pred)
-            f1       = f1_score(y_test, y_pred)
-            roc_auc  = roc_auc_score(y_test, y_prob)
-
             results[name] = {
-                "Accuracy" : accuracy,
-                "Precision": precision,
-                "Recall"   : recall,
-                "F1 Score" : f1,
-                "ROC AUC"  : roc_auc
+                "Accuracy" : accuracy_score(y_test, y_pred),
+                "Precision": precision_score(y_test, y_pred),
+                "Recall"   : recall_score(y_test, y_pred),
+                "F1 Score" : f1_score(y_test, y_pred),
+                "ROC AUC"  : roc_auc_score(y_test, y_prob)
             }
 
             params = model.get_params()
@@ -71,9 +65,9 @@ def train_models(preprocessed_data):
 
             mlflow.log_metrics(results[name])
 
-            if f1 > best_f1:
+            if results[name]["F1 Score"] > best_f1:
                 best_run_id = run.info.run_id
-                best_f1 = f1
+                best_f1 = results[name]["F1 Score"]
                 best_model = model
                 best_model_name = name
                 best_y_prob = y_prob

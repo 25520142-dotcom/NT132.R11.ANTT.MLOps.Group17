@@ -6,11 +6,9 @@ project_root = Path(__file__).resolve().parent.parent
 data_dir = project_root / "data"
 artifact_dir = project_root / "artifacts"
 
-# train_data = data_dir / "train_data_degraded.csv"
-train_data = data_dir / "train_data.csv"
-# train_data = data_dir / "train_data_new.csv"
-test_data = data_dir / "test_data.csv"
-compare_data = data_dir / "test_data_new.csv"
+train_data = data_dir / "train_data_new.csv"
+valid_data = data_dir / "valid_data.csv"
+
 
 production_logs = artifact_dir / "production_logs.csv"
 prediction_logs = artifact_dir / "prediction_logs.csv"
